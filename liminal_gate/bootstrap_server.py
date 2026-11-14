@@ -3667,11 +3667,32 @@ class BootstrapState:
             # for every character the submission names, which is why the id list
             # no longer has to come back unchanged.
             apply_battle_luck(userdata, account.get("active_luck_up"), result["luckynum"])
+            # Read before the merge: the client's own roster already carries a
+            # newly recruited character, so afterwards "already owned" cannot be
+            # told from "just recruited".
+            owned_before = {
+                row.get("id") for row in userdata.get("chrdata", ()) if isinstance(row, dict)
+            }
             userdata["chrdata"] = _exp_credited_roster(
                 _preserved_roster(userdata.get("chrdata"), clear["chrdata"]),
                 active_party_members(userdata), result["exp"],
                 self.tuning.exp.multiplier_percent, self.exp_curve,
             )
+            # A repeated copy of the route's own recruit. The client raises the
+            # duplicate's Skill Boost itself and reports it, but never sends
+            # Luck, so a Luck gain announced on the result screen vanishes
+            # unless the server commits it -- which is what a tester saw on
+            # issue 107 after the chest half was fixed: the recruit the battle
+            # itself pays is a second channel for the same duplicate.
+            for character_id, count in Counter(result["monsters"]).items():
+                if character_id in WORLD_MAP_SPECIAL_RECRUIT_IDS and character_id in owned_before:
+                    for row in userdata["chrdata"]:
+                        if isinstance(row, dict) and row.get("id") == character_id:
+                            row["luck"] = min(
+                                int(row.get("luck", 0)) + WORLD_MAP_SPECIAL_DUPLICATE_LUCK * count,
+                                character_luck_cap(character_id),
+                            )
+                            break
             # Coins, items and Summons settle from the same report, each through
             # the preserving merge its own array already uses elsewhere.
             userdata["coins"] = expected_coins
