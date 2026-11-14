@@ -351,7 +351,7 @@ class UpdateCommandTest(unittest.TestCase):
             patch.object(on_device_state, "launch_apk"),
             patch.object(on_device_state, "prepare_on_device_apk", return_value=self.root / "built.apk"),
             patch.object(on_device_state, "wait_for_health", return_value="b" * 64),
-            patch.object(on_device_state, "fetch_state", side_effect=[before, after]),
+            patch.object(on_device_state, "fetch_state", side_effect=[before, before, after]),
             patch.object(tester_setup, "adb_forward"),
             patch.object(tester_setup, "install_apk"),
         ):
@@ -369,7 +369,7 @@ class UpdateCommandTest(unittest.TestCase):
             patch.object(on_device_state, "launch_apk"),
             patch.object(on_device_state, "prepare_on_device_apk", return_value=self.root / "built.apk"),
             patch.object(on_device_state, "wait_for_health", return_value="b" * 64),
-            patch.object(on_device_state, "fetch_state", side_effect=[before, after]),
+            patch.object(on_device_state, "fetch_state", side_effect=[before, before, after]),
             patch.object(tester_setup, "adb_forward"),
             patch.object(tester_setup, "install_apk"),
         ):

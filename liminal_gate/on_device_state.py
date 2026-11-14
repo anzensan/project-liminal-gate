@@ -448,6 +448,20 @@ def update(args: argparse.Namespace) -> int:
         args.disable_google_services,
     )
     print(f"Prepared private on-device APK: {signed}")
+    if backup is not None:
+        # The first export is minutes stale by now: preparing the APK hashes the
+        # whole resource tree, and the old app is still running on the phone the
+        # entire time. A tester kept playing through it, and the comparison below
+        # then read their own new Companions, items and Energy as progress the
+        # update had lost -- and offered a restore that would have thrown that
+        # play away. So the baseline is taken again immediately before the
+        # install, which leaves only seconds for the save to move. The earlier
+        # export stays on disk, and is the one used if this one cannot be made.
+        try:
+            launch_apk(adb, device)
+            backup = export_state(adb, device, args.data_dir, None)
+        except OnDeviceStateError as error:
+            print(f"Warning: could not refresh the backup just before installing ({error}); keeping {backup}.")
     try:
         tester_setup.install_apk(adb, device, signed, replace_existing=False, no_incremental=True)
     except tester_setup.TesterSetupError as error:
