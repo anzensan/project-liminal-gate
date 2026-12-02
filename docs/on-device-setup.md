@@ -23,6 +23,7 @@ certification.
 | Build host | Device | Android | Established |
 | --- | --- | --- | --- |
 | Windows | Pixel 7 Pro (`arm64-v8a`) | 15 | Install, launch, and real gameplay progress with the combined APK. `on_device_state export` read the running embedded server over USB, and `update` rebuilt and installed in place with the accounts intact. `import` was not exercised, and the installed artifact was not matched against the final source-exact hash. |
+| Windows | Galaxy A25 5G (SM-A253Z) | 17 | Install, launch, and gameplay with the combined APK and no computer running. The same device also completed the separate-server verification flow, including the relaunch, with `--disable-google-services`. |
 | — | API 34 ARM64 emulator, Google Play image with Translated ABI | 14 | Build, package, loopback health gate, one manifest-selected resource served with exact size and SHA-256, and recovery after force-stop/relaunch in a new process. |
 
 The Pixel 7 Pro entry is `arm64-v8a` only — that device accepts 64-bit apps
@@ -251,6 +252,24 @@ To build without changing a device, use:
 ```sh
 python3 -m liminal_gate.on_device_setup --prepare-only
 ```
+
+If this phone already has the separate-server test client installed, clear that
+client's data before the first launch of the combined APK. Both builds use the
+same package name and, from the same checkout, the same signing key, so Android
+installs the combined APK as an update and keeps the old client's data. The
+client then logs straight in with the account it made on your computer's server,
+which the fresh embedded server has never seen. The result is a Network Error
+right after launch. Clear it with:
+
+```sh
+adb -s YOUR_ADB_SERIAL shell pm clear com.mistwalkercorp.guardians
+```
+
+Then start from New Game. Do this only for a *first* combined install over a
+separate-server client: once the combined APK has its own progress, clearing
+its data deletes that save (see [Protect the on-device save](#protect-the-on-device-save)).
+To carry the workstation progress across instead, use `--seed-state`, described
+in the same section.
 
 ## 4. Verify startup and play
 

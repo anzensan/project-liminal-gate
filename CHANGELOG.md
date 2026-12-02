@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Android 17 is recorded as confirmed on both routes, from a physical Galaxy
+  A25 5G report (#108). On-device setup and troubleshooting now explain the
+  Network Error you get from installing the combined APK over the
+  separate-server test client, whose leftover data logs in with an account the
+  embedded server doesn't know, and how to clear it. Documentation only: no
+  server restart or APK rebuild.
 - Luck Treasure Chests use the wiki's own tables for the Blade Falcon, Bone
   Killer and Ethereal Hunts (3200--3202), the four Tower of Temptation bosses
   (9000--9003, tiers I--III joined by caption) and Melting Pot: Lizardfolk
