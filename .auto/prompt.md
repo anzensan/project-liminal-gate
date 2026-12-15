@@ -61,24 +61,44 @@ requires it green.
   on this machine (14 cores, Python 3.14.7): sequential 30.7s -> 9.2s wall,
   1755/1755 tests pass. The 3.3x is banked before the loop starts; the
   session's job is everything below it.
-- Directions not yet tried (backlog — reorder or extend freely):
-  - Critical path is chunk imbalance: `test_event_runtime.py` (2360 lines),
-    `test_bootstrap_server.py` (1995), `test_hunting_runtime.py` (1583)
-    dominate the file sizes. Split heavy modules at test-class granularity
-    (`python -m unittest tests.test_x.ClassY` is valid) instead of file
-    granularity.
-  - Bin-pack chunks by measured per-module time (longest-processing-time-
-    first) instead of round-robin; instrument the runner to emit per-module
-    seconds and pack on the measurement.
-  - Per-worker cost: every worker re-imports `tests.support` -> the
-    ~8,600-line `bootstrap_server`. Fork-based workers sharing one import
-    would remove it; macOS fork-after-import has thread-state hazards —
-    measure before believing.
-  - Worker-pool reuse when chunks > workers.
+- Session summary (2026-12-15, wrapped): sequential 29.9s -> 8.2-8.6s wall
+  (~3.7x), 1755/1755 tests throughout, adopted in CI. Three kept states:
+  the seed (run 1, 8.601s), then LPT packing on a measured per-module
+  timing table + class-granularity splitting of modules >=1.5s + default
+  workers capped at 8 (run 2, 8.245s under load-31 conditions; the
+  controlled sweep measured 7-8 workers at 8.0-8.3s vs 14 at 8.5-8.6s).
+- The hard floor: `test_every_core_story_stage_starts_clears_and_advances`
+  alone is 7.18s solo — one CPU-bound method replaying 384 story stages
+  in-process. It is unsplittable at unittest-target granularity and test
+  content is off limits, so no sharding can take wall below ~7.4s. Owner
+  option recorded in `.auto/ideas.md`: split that test and the floor drops
+  toward 2-3s.
+- Directions tried and closed:
+  - Class-granularity splitting: implemented for modules >=1.5s with
+    file-granularity fallback (<2 classes). Moved wall <0.1s — balance was
+    never the binding term; kept because it is strictly-better packing and
+    prerequisites for the worker cap.
+  - LPT bin-packing on measured times: implemented (MEASURED_SECONDS
+    table in the runner; file size is a poor proxy — the heaviest module
+    is 300 lines). Same verdict as above.
+  - Fork-sharing workers: dead on measurement — `tests.support` imports in
+    0.05s on warm bytecode. Do not revisit.
+  - Worker-pool reuse: not applicable (chunks ~= workers).
+  - macOS QoS/E-core staging: rejected without trying (4 E-cores would
+    stack ~5.6s of light-worker work under the floor; unportable to CI).
+    In `.auto/ideas.md` if the profile changes.
+- Coordinator gotcha fixed en route: `python tests/run_suite.py` puts
+  `tests/` (not the repo root) on `sys.path`, so class enumeration failed
+  and every split silently degraded to file granularity — the runner now
+  inserts the repo root itself. If splits ever stop working, check this
+  first.
 - Environment notes: `__pycache__/` is gitignored, so keep pyc warm between
   runs (measure.sh deliberately does not suppress bytecode). Preflight/audit
   always FAIL on this machine for untracked `user-data/` and `local-input/`
-  tester artifacts — pre-existing, unrelated to this session.
+  tester artifacts — pre-existing, unrelated to this session (6,094 FAIL
+  entries at wrap-up, all user-data-category). Machine load from other
+  users reached 31 mid-session; post-load numbers are noisier than the
+  controlled sweep.
 
 ## Wrap-up (when to stop)
 Stop after `maxIterations` (30, per `.auto/config.json`), when the user
